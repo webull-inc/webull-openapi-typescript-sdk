@@ -1,0 +1,26 @@
+{
+  // CommonJS build configuration for @webull/openapi-sdk
+  // Extends the base ESM config but overrides module format and output directory.
+  // This ensures consumers using require() get a compatible build.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // ─── Module System ──────────────────────────────────────────────
+    // CommonJS output for legacy Node.js consumers and bundlers
+    // that do not yet support ESM natively.
+    "module": "CommonJS",
+
+    // ─── Output ─────────────────────────────────────────────────────
+    // Separate output directory to avoid conflicts with ESM build.
+    "outDir": "./dist/cjs",
+
+    // Declaration files are shared from the ESM build to avoid duplication,
+    // but we still generate them here for the CJS entry point in exports.
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+
+  // The base config includes test files for type checking; they must not be
+  // compiled into the published build output.
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]
+}

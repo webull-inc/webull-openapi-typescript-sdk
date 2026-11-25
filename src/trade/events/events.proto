@@ -1,0 +1,76 @@
+// Copyright 2024 Webull
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Protobuf definition for the Webull trade event streaming service.
+//
+// Defines the EventService with a server-streaming Subscribe RPC method
+// for receiving real-time trade events (order status changes, fills, etc.).
+
+syntax = "proto3";
+
+package grpc.trade.event;
+
+option java_multiple_files = true;
+option java_package = "com.webull.openapi.grpc.trade.event";
+
+// Server-streaming service for trade event subscriptions.
+service EventService {
+  // Opens a server-streaming subscription for trade events.
+  // The client sends a single SubscribeRequest and receives a stream of SubscribeResponse messages.
+  rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse) {}
+}
+
+// Request message for initiating a trade event subscription.
+message SubscribeRequest {
+  // Subscription type identifier (1 for non-US regions, 3 for US region).
+  uint32 subscribeType = 1;
+  // Request timestamp in milliseconds since epoch.
+  int64 timestamp = 2;
+  // Content type of the payload (e.g., "application/json").
+  string contentType = 3;
+  // Optional payload data.
+  string payload = 4;
+  // List of account IDs to subscribe to for trade events.
+  repeated string accounts = 5;
+}
+
+// Response message streamed from the server for trade events.
+message SubscribeResponse {
+  // Type of event received.
+  EventType eventType = 1;
+  // Subscription type matching the request.
+  uint32 subscribeType = 2;
+  // Content type of the payload (e.g., "application/json", "text/plain").
+  string contentType = 3;
+  // Event payload data (JSON-encoded trade event details).
+  string payload = 4;
+  // Unique request identifier for tracing.
+  string requestId = 5;
+  // Server timestamp in milliseconds since epoch.
+  int64 timestamp = 6;
+}
+
+// Enumeration of event types received in the subscription stream.
+enum EventType {
+  // Subscription was successfully established.
+  SubscribeSuccess = 0;
+  // Keep-alive ping from the server.
+  Ping = 1;
+  // Authentication failed (invalid credentials or expired signature).
+  AuthError = 2;
+  // Maximum number of concurrent connections exceeded.
+  NumOfConnExceed = 3;
+  // Subscription has expired and needs to be renewed.
+  SubscribeExpired = 4;
+}
