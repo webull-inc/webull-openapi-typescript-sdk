@@ -1,0 +1,34 @@
+# ─── Source Files ─────────────────────────────────────────────────────────────
+# Exclude TypeScript source — consumers use the compiled dist/ output.
+src/
+
+# ─── Test Files ──────────────────────────────────────────────────────────────
+# Exclude all test files and test configuration from the published package.
+**/*.test.ts
+**/*.spec.ts
+__tests__/
+coverage/
+vitest.config.ts
+
+# ─── Source Maps ─────────────────────────────────────────────────────────────
+# Exclude source maps to reduce package size.
+# Consumers who need source maps can use the repository directly.
+**/*.map
+
+# ─── Development Configuration ───────────────────────────────────────────────
+# These files are only needed for development, not for package consumers.
+tsconfig.json
+tsconfig.cjs.json
+.eslintrc*
+.prettierrc*
+.editorconfig
+
+# ─── CI/CD & Tooling ─────────────────────────────────────────────────────────
+.github/
+.kiro/
+.gitignore
+.npmignore
+
+# ─── Documentation Source ────────────────────────────────────────────────────
+# CONTRIBUTING.md is for contributors, not package consumers.
+CONTRIBUTING.md
