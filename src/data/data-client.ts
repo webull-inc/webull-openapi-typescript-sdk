@@ -24,8 +24,8 @@
  * Every endpoint targets the v3 API surface (`/market-data/*`,
  * `/trading/instruments/*`, `/instrument/*`) and is sent with the `x-version: v3`
  * header by the underlying HTTP client. All requests are routed through the
- * `quotes-api` service type for endpoint resolution, which maps to the market
- * data API hostname (e.g., `data-api.webull.com` for the US region).
+ * `api` service type for endpoint resolution, the same hostname used by the
+ * trading API (e.g., `api.webull.com` for the US region).
  *
  * @module data/data-client
  *
@@ -468,8 +468,8 @@ const INSIDER_HOLDINGS_PATH = '/market-data/fundamentals/insider-holdings/get';
 /** Path for economic calendars. */
 const ECONOMIC_CALENDARS_PATH = '/market-data/fundamentals/economic-calendars/list';
 
-/** Service type used for all data API endpoint resolution. */
-const SERVICE_TYPE = 'quotes-api' as const;
+/** Service type used for all data API endpoint resolution (shared with the trading API). */
+const SERVICE_TYPE = 'api' as const;
 
 // ─── Module Helpers ──────────────────────────────────────────────────────────
 
@@ -497,8 +497,8 @@ function toPaginatedResult<T>(response: unknown): PaginatedResult<T> {
  * querying market data across stocks, options, futures, crypto, and event
  * contracts, plus fundamentals, screeners, and watchlists.
  *
- * All requests are signed and routed through the `quotes-api` service type,
- * which resolves to the market data hostname for the configured region.
+ * All requests are signed and routed through the `api` service type,
+ * which resolves to the trading API hostname for the configured region.
  *
  * @example
  * ```typescript

@@ -81,8 +81,8 @@ export const VALID_REGIONS: readonly Region[] = [
 /**
  * Types of backend services the SDK communicates with.
  *
- * - `'api'` — Trade and account management REST API
- * - `'quotes-api'` — Market data REST API and MQTT streaming
+ * - `'api'` — Trade, account and market data REST API
+ * - `'quotes-api'` — Market data MQTT streaming
  * - `'events-api'` — gRPC trade event streaming
  */
 export type ServiceType = 'api' | 'quotes-api' | 'events-api';

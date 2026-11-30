@@ -19,8 +19,8 @@
  *
  * This module maps (Region, ServiceType) pairs to their corresponding API hostnames.
  * Webull operates separate infrastructure in each supported region, with dedicated
- * hostnames for trade operations (api), market data (quotes-api), and event streaming
- * (events-api).
+ * hostnames for trade and market data REST calls (api), market data MQTT streaming
+ * (quotes-api), and event streaming (events-api).
  *
  * ## Resolution Strategy
  *
@@ -57,8 +57,8 @@ import { ValidationError } from './errors';
  * Static mapping of all supported regions to their service hostnames.
  *
  * Each region has three service endpoints:
- * - `api` — Trade and account management REST API
- * - `quotes-api` — Market data REST API and MQTT streaming endpoint
+ * - `api` — Trade, account and market data REST API
+ * - `quotes-api` — Market data MQTT streaming endpoint
  * - `events-api` — gRPC trade event streaming endpoint
  *
  * The hostnames follow a consistent pattern per region:
