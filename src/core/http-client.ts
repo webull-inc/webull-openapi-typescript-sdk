@@ -75,6 +75,8 @@ import { keysToSnakeCase, keysToCamelCase } from './naming';
 import { resolveSignAlgorithm } from './sign-algorithm-resolver';
 import { TokenManager } from './token-manager';
 import type { TokenManagerConfig } from './token-manager';
+import { DEFAULT_LOGGER } from './logger';
+import type { Logger } from './logger';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -219,6 +221,9 @@ export class HttpClient implements IHttpClient {
   /** The automatic token manager for 2FA. */
   private readonly tokenManager: TokenManager;
 
+  /** Logger for SDK diagnostics. */
+  private readonly logger: Logger;
+
   /**
    * Creates a new HttpClient instance.
    *
@@ -236,6 +241,7 @@ export class HttpClient implements IHttpClient {
     tokenConfig?: TokenManagerConfig,
   ) {
     this.config = config;
+    this.logger = config.logger ?? DEFAULT_LOGGER;
     this.signer = signer;
     this.endpointResolver = endpointResolver;
     this.retryPolicy = retryPolicy;
@@ -397,11 +403,13 @@ export class HttpClient implements IHttpClient {
         // ─── Wrap Error ──────────────────────────────────────────────────
         lastError = this.wrapError(error);
 
-        // Log detailed error info for debugging
-        if (this.isAxiosError(error)) {
-          const axiosErr = error as AxiosError;
-          // eslint-disable-next-line no-console
-          console.error(`[Webull SDK] Request failed: ${options.method} ${options.path} → ${axiosErr.response?.status} body:${JSON.stringify(axiosErr.response?.data)}`);
+        // Debug-level detail for troubleshooting. The raw response body is not
+        // logged (it may contain account or personal data); the parsed server
+        // message and request id are enough to diagnose the failure.
+        if (lastError instanceof ApiError) {
+          this.logger.debug(`Request failed: ${options.method} ${options.path} -> ${lastError.statusCode} request-id:${lastError.requestId ?? 'N/A'} message:${lastError.serverMessage ?? ''}`);
+        } else if (lastError instanceof Error) {
+          this.logger.debug(`Request failed: ${options.method} ${options.path} -> ${lastError.message}`);
         }
 
         // ─── Auto Token Management ──────────────────────────────────────
@@ -422,8 +430,7 @@ export class HttpClient implements IHttpClient {
           tokenAttempted = true;
           const tokenCheckEnabled = await this.tokenManager.isTokenCheckEnabled(host);
           if (tokenCheckEnabled) {
-            // eslint-disable-next-line no-console
-            console.log(`[Webull SDK] Received INVALID_TOKEN from ${options.path}. Initiating auto token flow...`);
+            this.logger.info(`Received INVALID_TOKEN from ${options.path}. Initiating auto token flow...`);
             // Let token acquisition failures propagate to the caller with their
             // real cause (e.g. ApiError 417 2FA_VERIFY_FAILED). This matches the
             // Python SDK, which raises the token ServerException rather than
@@ -432,8 +439,7 @@ export class HttpClient implements IHttpClient {
             // Token acquired — retry the request without counting as a retry attempt.
             continue;
           } else {
-            // eslint-disable-next-line no-console
-            console.log(`[Webull SDK] Received INVALID_TOKEN from ${options.path}, but token_check_enabled is false for this app_key. Skipping auto token flow.`);
+            this.logger.info(`Received INVALID_TOKEN from ${options.path}, but token_check_enabled is false for this app_key. Skipping auto token flow.`);
           }
         }
 

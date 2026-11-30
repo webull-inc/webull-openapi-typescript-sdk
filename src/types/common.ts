@@ -22,6 +22,8 @@
  * interfaces.
  */
 
+import type { Logger } from '../core/logger';
+
 // ─── Region ──────────────────────────────────────────────────────────────────
 
 /**
@@ -143,6 +145,12 @@ export interface SdkConfig {
 
   /** Retry policy configuration for transient failure handling. */
   retry?: RetryConfig;
+  /**
+   * Logger for SDK diagnostics. Defaults to a console logger that only writes
+   * warnings and errors. Use `createConsoleLogger('debug')` to see every step,
+   * or pass your own logger (pino, winston, ...).
+   */
+  logger?: Logger;
 }
 
 // ─── Retry Configuration ─────────────────────────────────────────────────────

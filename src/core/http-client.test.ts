@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import axios from 'axios';
 import { HttpClient, sleep } from './http-client';
 import { ApiError, NetworkError } from './errors';
+import { createConsoleLogger } from './logger';
 import type { ResolvedConfig } from '../config';
 import type { ISigner, IEndpointResolver, IRetryPolicy, SignResult } from '../types/common';
 
@@ -64,6 +65,7 @@ function createMockConfig(overrides?: Partial<ResolvedConfig>): ResolvedConfig {
       maxDelay: 30000,
       retryableStatuses: [429, 500, 502, 503, 504],
     },
+    logger: createConsoleLogger('silent'),
     ...overrides,
   };
 }
@@ -434,6 +436,53 @@ describe('HttpClient', () => {
         expect((error as ApiError).requestId).toBe('req-abc-123');
         expect((error as ApiError).statusCode).toBe(500);
       }
+    });
+  });
+
+  describe('request - logging', () => {
+    const failure = {
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: { message: 'Bad request', account_number: 'ACCT-SECRET-123' },
+        headers: { 'x-request-id': 'req-42' },
+      },
+      message: 'Request failed',
+    };
+
+    function clientWithLogger(lines: string[]): HttpClient {
+      const record = (level: string) => (m: string) => { lines.push(`${level} ${m}`); };
+      return new HttpClient(
+        createMockConfig({ logger: { debug: record('debug'), info: record('info'), warn: record('warn'), error: record('error') } }),
+        signer, resolver, retryPolicy,
+        { tokenDir: path.join(os.tmpdir(), `webull-sdk-test-${randomUUID()}`) },
+      );
+    }
+
+    it('logs failures at debug level with request id and server message, not the raw body', async () => {
+      const lines: string[] = [];
+      getMockAxios().request.mockRejectedValueOnce(failure);
+
+      await expect(clientWithLogger(lines).request({ method: 'GET', path: '/test' })).rejects.toThrow(ApiError);
+
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatch(/^debug Request failed: GET \/test -> 400 request-id:req-42 message:Bad request$/);
+      expect(lines.join('\n')).not.toContain('ACCT-SECRET-123');
+    });
+
+    it('writes nothing to the console for a failed request with the default logger', async () => {
+      const spies = (['log', 'debug', 'info', 'warn', 'error'] as const)
+        .map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+      const defaultConfig = { ...createMockConfig() } as Partial<ResolvedConfig>;
+      delete defaultConfig.logger;
+      const client = new HttpClient(defaultConfig as ResolvedConfig, signer, resolver, retryPolicy, {
+        tokenDir: path.join(os.tmpdir(), `webull-sdk-test-${randomUUID()}`),
+      });
+      getMockAxios().request.mockRejectedValueOnce(failure);
+
+      await expect(client.request({ method: 'GET', path: '/test' })).rejects.toThrow(ApiError);
+
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     });
   });
 

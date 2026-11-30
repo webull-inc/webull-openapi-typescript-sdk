@@ -38,6 +38,8 @@ import type { ISigner, SignAlgorithm } from '../types/common';
 import type { ResolvedConfig } from '../config';
 import { AuthenticationError, parseApiError } from './errors';
 import { resolveSignAlgorithm } from './sign-algorithm-resolver';
+import { DEFAULT_LOGGER, maskKey, maskToken } from './logger';
+import type { Logger } from './logger';
 import axios from 'axios';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -62,11 +64,14 @@ export interface TokenManagerConfig {
   tokenDir?: string;
 }
 
-// ─── Helper: mask sensitive values ───────────────────────────────────────────
+// ─── Helper: describe incomplete responses ───────────────────────────────────
 
-function maskValue(value: string): string {
-  if (!value || value.length <= 12) return '******';
-  return `${value.slice(0, 6)}******${value.slice(-6)}`;
+/**
+ * Lists the required fields missing from a token API response. Used in error
+ * messages instead of the raw response, which may contain the full token.
+ */
+function missingFields(response: Record<string, unknown> | undefined, fields: string[]): string {
+  return fields.filter((f) => response?.[f] === undefined || response?.[f] === null || response?.[f] === '').join(', ');
 }
 
 // ─── TokenManager Class ──────────────────────────────────────────────────────
@@ -80,6 +85,7 @@ export class TokenManager {
   private inflight: Promise<string> | null = null;
   private readonly config: ResolvedConfig;
   private readonly signer: ISigner;
+  private readonly logger: Logger;
   private readonly checkDuration: number;
   private readonly checkInterval: number;
   private readonly autoToken: boolean;
@@ -91,6 +97,7 @@ export class TokenManager {
   constructor(config: ResolvedConfig, signer: ISigner, tokenConfig?: TokenManagerConfig) {
     this.config = config;
     this.signer = signer;
+    this.logger = config.logger ?? DEFAULT_LOGGER;
     this.checkDuration = tokenConfig?.tokenCheckDurationSeconds ?? DEFAULT_TOKEN_CHECK_DURATION;
     this.checkInterval = tokenConfig?.tokenCheckIntervalSeconds ?? DEFAULT_TOKEN_CHECK_INTERVAL;
     this.autoToken = tokenConfig?.autoToken ?? true;
@@ -138,8 +145,7 @@ export class TokenManager {
       this.tokenCheckEnabledByHost.set(host, enabled);
       return enabled;
     } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(`[Webull SDK] token_manager: Failed to fetch /openapi/config, assuming token check is disabled. ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`token_manager: Failed to fetch /openapi/config, assuming token check is disabled. ${error instanceof Error ? error.message : String(error)}`);
       this.tokenCheckEnabledByHost.set(host, false);
       return false;
     }
@@ -197,20 +203,18 @@ export class TokenManager {
   // ─── Private: Token Flow ─────────────────────────────────────────────
 
   private async fetchToken(host: string): Promise<string> {
-    // eslint-disable-next-line no-console
-    console.log('[Webull SDK] token_manager: Creating token...');
+    this.logger.debug('token_manager: Creating token...');
     const createBody = this.localToken ? { token: this.localToken } : undefined;
     const createResult = await this.callTokenApi('POST', host, TOKEN_CREATE_PATH, createBody);
     const token = createResult?.token as string | undefined;
     const expires = createResult?.expires as string | number | undefined;
     const status = createResult?.status as string | undefined;
 
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager: create_token result. token:${maskValue(token ?? '')} expires:${expires ?? 0} status:${status ?? 'unknown'}`);
+    this.logger.debug(`token_manager: create_token result. token:${maskToken(token)} expires:${expires ?? 0} status:${status ?? 'unknown'}`);
 
     if (!token || !expires || status === undefined) {
       throw new AuthenticationError(
-        `Failed to create token. Response: ${JSON.stringify(createResult)}`,
+        `Failed to create token: response is missing ${missingFields(createResult, ['token', 'expires', 'status'])}.`,
       );
     }
 
@@ -220,8 +224,7 @@ export class TokenManager {
 
     // If create_token already reports NORMAL, the token is immediately usable.
     if (status === TOKEN_STATUS_NORMAL) {
-      // eslint-disable-next-line no-console
-      console.log(`[Webull SDK] token_manager: New token is already verified! Saving to file.`);
+      this.logger.info('token_manager: New token is already verified. Saving to file.');
       this.activateToken(token, expires, status);
       return token;
     }
@@ -242,8 +245,10 @@ export class TokenManager {
     expires: string | number | undefined,
     status: string,
   ): Promise<string> {
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager: started check_token loop. token:${maskValue(token)} duration_seconds:${this.checkDuration} interval_seconds:${this.checkInterval}`);
+    // Warn level so the prompt is visible with the default logger: without it
+    // the user would not know the SDK is waiting for them.
+    this.logger.warn(`token_manager: 2FA verification required. Please approve the request in the Webull App (waiting up to ${this.checkDuration}s).`);
+    this.logger.debug(`token_manager: started check_token loop. token:${maskToken(token)} duration_seconds:${this.checkDuration} interval_seconds:${this.checkInterval}`);
 
     const startTime = Date.now();
 
@@ -255,12 +260,11 @@ export class TokenManager {
       const checkStatus = checkResult?.status as string | undefined;
       const checkExpires = checkResult?.expires as string | number | undefined;
 
-      // eslint-disable-next-line no-console
-      console.log(`[Webull SDK] token_manager: check_token result. token:${maskValue(checkToken ?? '')} expires:${checkExpires ?? 'N/A'} status:${checkStatus ?? 'unknown'}`);
+      this.logger.debug(`token_manager: check_token result. token:${maskToken(checkToken)} expires:${checkExpires ?? 'N/A'} status:${checkStatus ?? 'unknown'}`);
 
       if (!checkToken || !checkExpires || checkStatus === undefined) {
         throw new AuthenticationError(
-          `Failed to check token. Response: ${JSON.stringify(checkResult)}`,
+          `Failed to check token: response is missing ${missingFields(checkResult, ['token', 'expires', 'status'])}.`,
         );
       }
 
@@ -271,8 +275,7 @@ export class TokenManager {
       }
 
       if (checkStatus === TOKEN_STATUS_NORMAL) {
-        // eslint-disable-next-line no-console
-        console.log(`[Webull SDK] token_manager: Token verified! Saving to file.`);
+        this.logger.info('token_manager: Token verified. Saving to file.');
         this.activateToken(checkToken, checkExpires, checkStatus);
         return checkToken;
       }
@@ -280,8 +283,7 @@ export class TokenManager {
       const elapsedMs = Date.now() - startTime;
       if (elapsedMs >= this.checkDuration * 1000) break;
 
-      // eslint-disable-next-line no-console
-      console.log(`[Webull SDK] token_manager: status not verified, waiting ${this.checkInterval}s... (elapsed ${Math.round(elapsedMs / 1000)}s / ${this.checkDuration}s). Please verify in Webull App.`);
+      this.logger.debug(`token_manager: status not verified, waiting ${this.checkInterval}s... (elapsed ${Math.round(elapsedMs / 1000)}s / ${this.checkDuration}s).`);
 
       const sleepMs = this.checkInterval * 1000 - (Date.now() - loopStart);
       if (sleepMs > 0) await this.sleep(sleepMs);
@@ -316,8 +318,7 @@ export class TokenManager {
 
             this.token = token;
             this.localToken = token;
-            // eslint-disable-next-line no-console
-            console.log(`[Webull SDK] token_manager: Loaded token from ${this.tokenFilePath}. token:${maskValue(token)} expires:${expires} status:${status}`);
+            this.logger.debug(`token_manager: Loaded token from ${this.tokenFilePath}. token:${maskToken(token)} expires:${expires} status:${status}`);
           }
         }
       }
@@ -335,8 +336,7 @@ export class TokenManager {
       // Format: "token\nexpires\nstatus" (newline-separated, matching Python SDK)
       const data = `${token}\n${expires ?? 0}\n${status ?? 'NORMAL'}`;
       fs.writeFileSync(this.tokenFilePath, data, 'utf8');
-      // eslint-disable-next-line no-console
-      console.log(`[Webull SDK] token_manager: Saved token to ${this.tokenFilePath}. token:${maskValue(token)} expires:${expires ?? 'N/A'} status:${status ?? 'NORMAL'}`);
+      this.logger.debug(`token_manager: Saved token to ${this.tokenFilePath}. token:${maskToken(token)} expires:${expires ?? 'N/A'} status:${status ?? 'NORMAL'}`);
     } catch {
       // Silently ignore
     }
@@ -382,18 +382,13 @@ export class TokenManager {
 
     const url = `https://${host}${apiPath}`;
 
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager: ${method} ${apiPath} (host:${host}, algo:${algorithm})`);
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager:   app_key: ${maskValue(this.config.appKey)}`);
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager:   timestamp: ${signResult.headers['x-timestamp']}`);
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager:   nonce: ${signResult.headers['x-signature-nonce']}`);
-    // eslint-disable-next-line no-console
-    console.log(`[Webull SDK] token_manager:   signature: ${maskValue(signResult.headers['x-signature'] ?? '')}`);
     // NOTE: the request body is deliberately NOT logged. For check_token and
     // create_token (with a cached token) it contains the full token.
+    this.logger.debug(
+      `token_manager: ${method} ${apiPath} (host:${host}, algo:${algorithm}) ` +
+      `app_key:${maskKey(this.config.appKey)} timestamp:${signResult.headers['x-timestamp'] ?? ''} ` +
+      `nonce:${signResult.headers['x-signature-nonce'] ?? ''} signature:${maskKey(signResult.headers['x-signature'])}`,
+    );
 
     try {
       const response = await axios.request({
@@ -403,8 +398,7 @@ export class TokenManager {
         data: serializedBody,
         timeout: this.config.timeout,
       });
-      // eslint-disable-next-line no-console
-      console.log(`[Webull SDK] token_manager: ${method} ${apiPath} → ${response.status}`);
+      this.logger.debug(`token_manager: ${method} ${apiPath} -> ${response.status}`);
       return (response.data ?? {}) as Record<string, unknown>;
     } catch (error) {
       // Non-2xx responses (e.g. 417 2FA_VERIFY_FAILED) are surfaced as a
@@ -419,16 +413,13 @@ export class TokenManager {
         const data = axiosErr.response?.data;
         const requestId = axiosErr.response?.headers?.['x-request-id'];
 
-        // eslint-disable-next-line no-console
-        console.error(`[Webull SDK] token_manager: ${method} ${apiPath} → ${status}`);
-        // eslint-disable-next-line no-console
-        console.error(`[Webull SDK] token_manager:   body: ${JSON.stringify(data)}`);
-        // eslint-disable-next-line no-console
-        console.error(`[Webull SDK] token_manager:   request-id: ${requestId ?? 'N/A'}`);
-
         if (status !== undefined) {
-          throw parseApiError(status, data, requestId);
+          const apiError = parseApiError(status, data, requestId);
+          // Log the parsed server message, not the raw body.
+          this.logger.debug(`token_manager: ${method} ${apiPath} -> ${status} request-id:${requestId ?? 'N/A'} message:${apiError.serverMessage ?? ''}`);
+          throw apiError;
         }
+        this.logger.debug(`token_manager: ${method} ${apiPath} failed without a status. request-id:${requestId ?? 'N/A'}`);
       }
       throw new AuthenticationError(
         `Token API ${method} ${apiPath} failed: ${error instanceof Error ? error.message : String(error)}`,

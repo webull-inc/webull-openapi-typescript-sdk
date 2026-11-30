@@ -27,6 +27,7 @@ vi.mock('axios', () => ({
 import { TokenManager } from './token-manager';
 import type { ResolvedConfig } from '../config';
 import type { ISigner } from '../types/common';
+import type { Logger } from './logger';
 
 const HOST = 'api.example.com';
 
@@ -36,8 +37,19 @@ function createSigner(): ISigner {
   } as unknown as ISigner;
 }
 
+/** Every line written by the SDK, at every level, as "<level> <message>". */
+const logLines: string[] = [];
+
+/** Logger that records every level, so log assertions also cover debug output. */
+const capturingLogger: Logger = {
+  debug: (m) => logLines.push(`debug ${m}`),
+  info: (m) => logLines.push(`info ${m}`),
+  warn: (m) => logLines.push(`warn ${m}`),
+  error: (m) => logLines.push(`error ${m}`),
+};
+
 function createConfig(): ResolvedConfig {
-  return { appKey: 'app-key-0123456789', timeout: 1000 } as unknown as ResolvedConfig;
+  return { appKey: 'app-key-0123456789', timeout: 1000, logger: capturingLogger } as unknown as ResolvedConfig;
 }
 
 function sentBodies(apiPath: string): Array<Record<string, unknown>> {
@@ -52,8 +64,10 @@ describe('TokenManager', () => {
   let tokenFile: string;
 
   beforeEach(() => {
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const method of ['log', 'debug', 'info', 'warn', 'error'] as const) {
+      vi.spyOn(console, method).mockImplementation(() => undefined);
+    }
+    logLines.length = 0;
     mockRequest.mockReset();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'webull-token-'));
     tokenFile = path.join(dir, 'token.txt');
@@ -94,11 +108,10 @@ describe('TokenManager', () => {
 
   // Credentials must never reach the logs in clear text. The token travels in
   // the request body of create_token (cached token) and check_token (polling),
-  // so the body must not be logged.
+  // so the body must not be logged. The capturing logger records debug output
+  // too, so these checks cover every log line the SDK can produce.
   function allLogOutput(): string {
-    return [...vi.mocked(console.log).mock.calls, ...vi.mocked(console.error).mock.calls]
-      .map((args) => args.map(String).join(' '))
-      .join('\n');
+    return logLines.join('\n');
   }
 
   it('does not write the full token to the logs (cached token + check_token polling)', async () => {
@@ -110,11 +123,69 @@ describe('TokenManager', () => {
 
     await createManager().acquireToken(HOST);
 
-    // The token really is sent in the request bodies, so the log check below is meaningful.
+    // The token really is sent in the request bodies, and the token is logged
+    // (masked), so the check below is meaningful.
     expect(sentBodies('/auth/tokens/create')).toEqual([{ token }]);
     expect(sentBodies('/auth/tokens/check')).toEqual([{ token }]);
+    expect(allLogOutput()).toContain('token:LONG-T***');
 
     expect(allLogOutput()).not.toContain(token);
+    // Token masking keeps only the first 6 characters, never the end.
+    expect(allLogOutput()).not.toContain(token.slice(-6));
+  });
+
+  it('masks the app key as first 4 + *** + last 4', async () => {
+    mockRequest.mockResolvedValueOnce({ status: 200, data: { token: 't1', expires: 1, status: 'NORMAL' } });
+
+    await createManager().acquireToken(HOST);
+
+    expect(allLogOutput()).toContain('app_key:app-***6789');
+    expect(allLogOutput()).not.toContain('app-key-0123456789');
+  });
+
+  it.each([
+    ['create_token', [{ token: 'FULL-SECRET-TOKEN-0123456789ABCDEFGHIJ', status: 'PENDING' }]],
+    ['check_token', [
+      { token: 'FULL-SECRET-TOKEN-0123456789ABCDEFGHIJ', expires: 1, status: 'PENDING' },
+      { token: 'FULL-SECRET-TOKEN-0123456789ABCDEFGHIJ', status: 'PENDING' },
+    ]],
+  ])('does not put the token into the error message when %s is missing fields', async (_api, responses) => {
+    for (const data of responses) {
+      mockRequest.mockResolvedValueOnce({ status: 200, data });
+    }
+
+    const error = await createManager().acquireToken(HOST).catch((e: Error) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain('missing expires');
+    expect((error as Error).message).not.toContain('FULL-SECRET-TOKEN');
+  });
+
+  it('shows the 2FA prompt as a warning, once, while waiting for verification', async () => {
+    vi.useFakeTimers();
+    mockRequest
+      .mockResolvedValueOnce({ status: 200, data: { token: 't1', expires: 1, status: 'PENDING' } })
+      .mockResolvedValueOnce({ status: 200, data: { token: 't1', expires: 1, status: 'PENDING' } })
+      .mockResolvedValueOnce({ status: 200, data: { token: 't1', expires: 2, status: 'NORMAL' } });
+
+    const promise = createManager().acquireToken(HOST);
+    await vi.advanceTimersByTimeAsync(5000);
+    await promise;
+
+    const warnings = logLines.filter((l) => l.startsWith('warn '));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Please approve the request in the Webull App');
+  });
+
+  it('writes nothing to the console by default when the token is already verified', async () => {
+    mockRequest.mockResolvedValueOnce({ status: 200, data: { token: 't1', expires: 1, status: 'NORMAL' } });
+    const config = { appKey: 'app-key-0123456789', timeout: 1000 } as unknown as ResolvedConfig;
+
+    await new TokenManager(config, createSigner(), { tokenDir: dir }).acquireToken(HOST);
+
+    for (const method of ['log', 'debug', 'info', 'warn', 'error'] as const) {
+      expect(vi.mocked(console[method])).not.toHaveBeenCalled();
+    }
   });
 
   it('does not write the full request signature to the logs', async () => {

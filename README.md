@@ -23,6 +23,7 @@ The official TypeScript/Node.js SDK for the [Webull OpenAPI](https://openapi.web
   - [Basic Configuration](#basic-configuration)
   - [Custom Endpoints](#custom-endpoints)
   - [Retry Policy](#retry-policy)
+  - [Logging](#logging)
 - [Supported Regions](#supported-regions)
 - [Error Handling](#error-handling)
 - [Examples](#examples)
@@ -262,6 +263,30 @@ const client = new WebullClient({
     // HTTP status codes that trigger retry (default: [429, 500, 502, 503, 504])
     retryableStatuses: [429, 500, 502, 503, 504],
   },
+});
+```
+
+### Logging
+
+By default the SDK writes only warnings and errors to the console, for example the prompt to approve 2FA in the Webull App. Credentials in log lines are masked, and request and response bodies are never logged.
+
+```typescript
+import { WebullClient, createConsoleLogger } from '@webull/openapi-sdk';
+
+// Show every step while troubleshooting: 'debug' | 'info' | 'warn' (default) | 'error' | 'silent'
+const client = new WebullClient({
+  appKey: 'your-app-key',
+  appSecret: 'your-app-secret',
+  region: 'us',
+  logger: createConsoleLogger('debug'),
+});
+
+// Or forward SDK logs to your own logger (any object with debug/info/warn/error methods, e.g. pino or winston)
+const client2 = new WebullClient({
+  appKey: 'your-app-key',
+  appSecret: 'your-app-secret',
+  region: 'us',
+  logger: myLogger,
 });
 ```
 
