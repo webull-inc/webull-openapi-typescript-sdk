@@ -56,6 +56,8 @@ export { HttpClient } from './core/http-client';
 export { DefaultRetryPolicy } from './core/retry';
 export { TokenManager } from './core/token-manager';
 export type { TokenManagerConfig } from './core/token-manager';
+export { createConsoleLogger, DEFAULT_LOGGER, maskToken, maskKey } from './core/logger';
+export type { Logger, LogLevel } from './core/logger';
 
 // ─── Error Classes ───────────────────────────────────────────────────────────
 

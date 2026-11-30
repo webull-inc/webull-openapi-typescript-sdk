@@ -32,6 +32,8 @@
 import type { SdkConfig, RetryConfig, Region, ServiceType } from './types/common';
 import { VALID_REGIONS } from './types/common';
 import { ValidationError } from './core/errors';
+import { DEFAULT_LOGGER } from './core/logger';
+import type { Logger } from './core/logger';
 
 // Re-export configuration types for convenience
 export type { SdkConfig, RetryConfig, Region, ServiceType } from './types/common';
@@ -87,6 +89,9 @@ export interface ResolvedConfig {
 
   /** Fully-resolved retry policy configuration with all fields populated. */
   retry: Required<RetryConfig>;
+
+  /** Logger for SDK diagnostics (defaults to warnings and errors on the console). */
+  logger: Logger;
 }
 
 // ─── Validation ──────────────────────────────────────────────────────────────
@@ -216,5 +221,6 @@ export function resolveConfig(config: SdkConfig): ResolvedConfig {
     endpoints: config.endpoints ?? {},
     timeout: config.timeout ?? DEFAULT_TIMEOUT,
     retry: resolvedRetry,
+    logger: config.logger ?? DEFAULT_LOGGER,
   };
 }
