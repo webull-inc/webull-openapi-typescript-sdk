@@ -70,7 +70,7 @@ describe('DataClient', () => {
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.method).toBe('POST');
       expect(callArgs.path).toBe('/market-data/stocks/bars/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
       expect(callArgs.body).toEqual({
         symbols: ['AAPL'],
         category: 'US_STOCK',
@@ -143,7 +143,7 @@ describe('DataClient', () => {
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.method).toBe('POST');
       expect(callArgs.path).toBe('/market-data/stocks/bars/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
       expect(callArgs.body).toEqual({
         symbols: ['AAPL', 'MSFT'],
         category: 'US_STOCK',
@@ -214,7 +214,7 @@ describe('DataClient', () => {
       expect(mockHttpClient.request).toHaveBeenCalledWith({
         method: 'GET',
         path: '/market-data/stocks/depths/list',
-        serviceType: 'quotes-api',
+        serviceType: 'api',
         query: {
           symbol: 'AAPL',
           category: 'US_STOCK',
@@ -272,7 +272,7 @@ describe('DataClient', () => {
       expect(mockHttpClient.request).toHaveBeenCalledWith({
         method: 'GET',
         path: '/market-data/stocks/snapshots/list',
-        serviceType: 'quotes-api',
+        serviceType: 'api',
         query: {
           symbols: 'AAPL,MSFT',
           category: 'US_STOCK',
@@ -331,7 +331,7 @@ describe('DataClient', () => {
       expect(mockHttpClient.request).toHaveBeenCalledWith({
         method: 'GET',
         path: '/market-data/stocks/ticks/list',
-        serviceType: 'quotes-api',
+        serviceType: 'api',
         query: {
           symbol: 'AAPL',
           category: 'US_STOCK',
@@ -384,7 +384,7 @@ describe('DataClient', () => {
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.method).toBe('GET');
       expect(callArgs.path).toBe('/trading/instruments/stocks/profiles/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
       expect(callArgs.query).toEqual({
         symbols: 'AAPL,MSFT',
         category: 'US_STOCK',
@@ -416,7 +416,7 @@ describe('DataClient', () => {
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.path).toBe('/market-data/futures/bars/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
     });
 
     it('should throw ValidationError when symbols is missing', async () => {
@@ -437,7 +437,7 @@ describe('DataClient', () => {
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.path).toBe('/market-data/futures/snapshots/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
     });
   });
 
@@ -485,7 +485,7 @@ describe('DataClient', () => {
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.path).toBe('/market-data/crypto/snapshots/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
     });
   });
 
@@ -502,7 +502,7 @@ describe('DataClient', () => {
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.path).toBe('/market-data/crypto/bars/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
     });
 
     it('should throw ValidationError when symbols is missing', async () => {
@@ -522,7 +522,7 @@ describe('DataClient', () => {
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.method).toBe('POST');
       expect(callArgs.path).toBe('/market-data/communities/posts/create');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
       expect(callArgs.body).toEqual({ text: 'hello' });
     });
 
@@ -632,7 +632,7 @@ describe('DataClient', () => {
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.method).toBe('GET');
       expect(callArgs.path).toBe('/market-data/news/stock-news/list');
-      expect(callArgs.serviceType).toBe('quotes-api');
+      expect(callArgs.serviceType).toBe('api');
       expect(callArgs.query).toEqual({
         symbol: 'TSLA',
         category: 'US_STOCK',

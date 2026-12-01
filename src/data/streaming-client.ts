@@ -48,7 +48,7 @@ const DEFAULT_READ_TIMEOUT = 60_000;
 /** MQTT protocol version 3.1.1 (as per official docs). */
 const MQTT_PROTOCOL_VERSION = 4;
 
-/** HTTP API path for subscribing (v3, called on the quotes-api endpoint). */
+/** HTTP API path for subscribing (v3, called on the api endpoint). */
 const SUBSCRIBE_PATH = '/market-data/streaming/subscribe';
 
 /** HTTP API path for unsubscribing (v3). */
@@ -57,8 +57,8 @@ const UNSUBSCRIBE_PATH = '/market-data/streaming/unsubscribe';
 /** Service type for the MQTT data endpoint. */
 const QUOTES_SERVICE = 'quotes-api' as const;
 
-/** Service type for the HTTP subscribe/unsubscribe API calls (v3 market-data). */
-const SUBSCRIBE_SERVICE = 'quotes-api' as const;
+/** Service type for the HTTP subscribe/unsubscribe API calls (shared with the trading API). */
+const SUBSCRIBE_SERVICE = 'api' as const;
 
 // ─── DataStreamingClient ─────────────────────────────────────────────────────
 

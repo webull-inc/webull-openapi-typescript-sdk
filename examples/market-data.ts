@@ -19,7 +19,7 @@ const region_id = '<region_id>';
 const optional_api_endpoint = '<optional_api_endpoint>';
 
 const endpoints: Record<string, string> = {};
-if (!optional_api_endpoint.startsWith('<')) endpoints['quotes-api'] = optional_api_endpoint;
+if (!optional_api_endpoint.startsWith('<')) endpoints['api'] = optional_api_endpoint;
 
 const client = new WebullClient({
   appKey: your_app_key,

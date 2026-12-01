@@ -233,8 +233,8 @@ const client = new WebullClient({
   appSecret: 'your-app-secret',
   region: 'us',
   endpoints: {
-    'api': 'custom-api.example.com',
-    'quotes-api': 'custom-data.example.com',
+    'api': 'custom-api.example.com', // trading and market data HTTP API
+    'quotes-api': 'custom-data.example.com', // market data MQTT streaming
     'events-api': 'custom-events.example.com',
   },
 });

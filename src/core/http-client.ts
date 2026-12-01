@@ -284,7 +284,7 @@ export class HttpClient implements IHttpClient {
    *   method: 'GET',
    *   path: '/data/bars',
    *   query: { symbol: 'AAPL', timespan: 'D', count: 10 },
-   *   serviceType: 'quotes-api',
+   *   serviceType: 'api',
    * });
    *
    * // POST request with JSON body

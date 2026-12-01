@@ -73,7 +73,7 @@ describe('DataStreamingClient', () => {
     expect(http.request).toHaveBeenCalledWith(expect.objectContaining({
       method: 'POST',
       path: '/market-data/streaming/subscribe',
-      serviceType: 'quotes-api',
+      serviceType: 'api',
     }));
   });
 
