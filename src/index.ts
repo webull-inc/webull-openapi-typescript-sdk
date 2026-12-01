@@ -149,7 +149,6 @@ export type {
   Activity,
   TransferActivitiesRequest,
   TransferActivity,
-  TradeCalendar,
   ITradeClient,
 } from './types/trade';
 
@@ -159,6 +158,7 @@ export type {
   Timespan,
   MarketCategory,
   DataTradingSession,
+  DataTradingSessions,
   BarsRequest,
   BatchBarsRequest,
   Bar,
@@ -259,10 +259,6 @@ export type {
   MarketSectorDetail,
   HighDividendStock,
   FiftyTwoWeekStock,
-  EodBarsRequest,
-  EodBar,
-  CorpActionRequest,
-  CorpAction,
   FuturesProductsRequest,
   FuturesProduct,
   FuturesProductClassesRequest,

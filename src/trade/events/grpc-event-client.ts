@@ -72,7 +72,7 @@ import type { SdkConfig } from '../../types/common';
 import type { IEndpointResolver } from '../../types/common';
 import { DefaultRetryPolicy } from '../../core/retry';
 import { DefaultEndpointResolver } from '../../core/endpoint-resolver';
-import { AuthenticationError, ValidationError } from '../../core/errors';
+import { AuthenticationError, NetworkError, ValidationError } from '../../core/errors';
 
 import type {
   GrpcEventConfig,
@@ -637,7 +637,9 @@ export class GrpcEventClient implements ITradeEventClient {
       }
 
       // Check retry policy
-      const error = new Error('Stream ended unexpectedly');
+      // NetworkError, not a plain Error: DefaultRetryPolicy only retries
+      // ApiError and NetworkError, so a plain Error never reconnected.
+      const error = new NetworkError('Stream ended unexpectedly');
       if (!this.retryPolicy.shouldRetry(attempt, error)) {
         this.subscribing = false;
         // Remove this listener before emitting 'end' to prevent infinite recursion
@@ -664,6 +666,13 @@ export class GrpcEventClient implements ITradeEventClient {
         }
       }, delay);
     };
+
+    // A delivered event proves the (re)connected stream works, so the next
+    // disconnect gets the full retry budget again. Auth and connection-limit
+    // errors are emitted as 'error', not 'data', so they do not reset it.
+    subscription.on('data', () => {
+      attempt = 0;
+    });
 
     // Listen for stream end to trigger reconnection
     subscription.on('end', handleStreamEnd);

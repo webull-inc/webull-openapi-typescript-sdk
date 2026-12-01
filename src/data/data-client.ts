@@ -100,10 +100,6 @@ import type {
   NoiiBar,
   NoiiSnapshotRequest,
   NoiiSnapshotResponse,
-  EodBarsRequest,
-  EodBar,
-  CorpActionRequest,
-  CorpAction,
   CompanyProfile,
   AnalystTargetPrice,
   AnalystRating,
@@ -203,12 +199,6 @@ const NOII_BARS_PATH = '/market-data/stocks/noii-bars/list';
 
 /** Path for NOII snapshot data. */
 const NOII_SNAPSHOT_PATH = '/market-data/stocks/noii-snapshots/list';
-
-/** Path for end-of-day bars (JP only). */
-const EOD_BARS_PATH = '/market-data/eod-bars';
-
-/** Path for corporate actions (JP only). */
-const CORP_ACTION_PATH = '/instrument/corp-action';
 
 // ─── Futures API Paths ───────────────────────────────────────────────────────
 
@@ -895,83 +885,6 @@ export class DataClient implements IDataClient {
     });
   }
 
-  // ─── Stock Market Data: EOD & Corporate Actions (JP only) ────────────
-
-  /**
-   * Fetches end-of-day bars for instruments (JP only).
-   *
-   * Calls `GET /market-data/eod-bars`.
-   *
-   * @param params - Request parameters including instrument IDs, optional date, and count.
-   * @returns A promise resolving to an array of end-of-day bars.
-   * @throws {ValidationError} If the required parameter (instrumentIds) is missing.
-   * @throws {ApiError} If the server returns a non-2xx response.
-   * @throws {NetworkError} If a connection or timeout failure occurs.
-   *
-   * @example
-   * ```typescript
-   * const bars = await dataClient.getEodBars({
-   *   instrumentIds: '913256135,913256136',
-   *   date: '2024-01-31',
-   *   count: 30,
-   * });
-   * ```
-   */
-  async getEodBars(params: EodBarsRequest): Promise<EodBar[]> {
-    this.validateRequired(params.instrumentIds, 'instrumentIds');
-
-    return this.httpClient.request<EodBar[]>({
-      method: 'GET',
-      path: EOD_BARS_PATH,
-      serviceType: SERVICE_TYPE,
-      query: {
-        instrument_ids: params.instrumentIds,
-        date: params.date,
-        count: params.count,
-      },
-    });
-  }
-
-  /**
-   * Fetches corporate actions for instruments (JP only).
-   *
-   * Calls `GET /instrument/corp-action`.
-   *
-   * @param params - Request parameters including instrument IDs and optional filters.
-   * @returns A promise resolving to an array of corporate action records.
-   * @throws {ValidationError} If the required parameter (instrumentIds) is missing.
-   * @throws {ApiError} If the server returns a non-2xx response.
-   * @throws {NetworkError} If a connection or timeout failure occurs.
-   *
-   * @example
-   * ```typescript
-   * const actions = await dataClient.getCorpAction({
-   *   instrumentIds: '913256135',
-   *   eventTypes: 'DIVIDEND,SPLIT',
-   *   startDate: '2024-01-01',
-   *   endDate: '2024-12-31',
-   * });
-   * ```
-   */
-  async getCorpAction(params: CorpActionRequest): Promise<CorpAction[]> {
-    this.validateRequired(params.instrumentIds, 'instrumentIds');
-
-    return this.httpClient.request<CorpAction[]>({
-      method: 'GET',
-      path: CORP_ACTION_PATH,
-      serviceType: SERVICE_TYPE,
-      query: {
-        instrument_ids: params.instrumentIds,
-        event_types: params.eventTypes,
-        start_date: params.startDate,
-        end_date: params.endDate,
-        page_number: params.pageNumber,
-        page_size: params.pageSize,
-        last_update_time: params.lastUpdateTime,
-      },
-    });
-  }
-
   // ─── Futures ─────────────────────────────────────────────────────────
 
   /**
@@ -1437,7 +1350,7 @@ export class DataClient implements IDataClient {
    * const result = await dataClient.getCryptoBars({
    *   symbols: 'BTCUSD,ETHUSD',
    *   category: 'US_CRYPTO',
-   *   timespan: 'H1',
+   *   timespan: 'M60',
    *   count: 24,
    * });
    * ```
@@ -1730,7 +1643,7 @@ export class DataClient implements IDataClient {
    * ```typescript
    * const barsData = await dataClient.getEventBars({
    *   symbols: 'EVT_YES_PRES,EVT_NO_PRES',
-   *   timespan: 'H1',
+   *   timespan: 'M60',
    *   count: 24,
    * });
    * ```

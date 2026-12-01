@@ -88,7 +88,7 @@ describe('DataClient', () => {
         timespan: 'M1',
         count: 100,
         realTimeRequired: true,
-        tradingSession: 'ALL',
+        tradingSession: 'PRE,RTH',
         startTime: 1700000000,
         endTime: 1700100000,
       });
@@ -100,7 +100,7 @@ describe('DataClient', () => {
         timespan: 'M1',
         count: 100,
         real_time_required: true,
-        trading_sessions: 'ALL',
+        trading_sessions: 'PRE,RTH',
         start_time: 1700000000,
         end_time: 1700100000,
       });
@@ -161,7 +161,7 @@ describe('DataClient', () => {
         timespan: 'D',
         count: 10,
         realTimeRequired: true,
-        tradingSession: 'CORE',
+        tradingSession: 'RTH',
         startTime: 1700000000,
         endTime: 1700100000,
       });
@@ -173,7 +173,7 @@ describe('DataClient', () => {
         timespan: 'D',
         count: 10,
         real_time_required: true,
-        trading_sessions: 'CORE',
+        trading_sessions: 'RTH',
         start_time: 1700000000,
         end_time: 1700100000,
       });
@@ -348,11 +348,11 @@ describe('DataClient', () => {
         symbol: 'AAPL',
         category: 'US_STOCK',
         count: 30,
-        tradingSession: 'CORE',
+        tradingSession: 'PRE,RTH',
       });
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
-      expect(callArgs.query!['trading_sessions']).toBe('CORE');
+      expect(callArgs.query!['trading_sessions']).toBe('PRE,RTH');
     });
 
     it('should throw ValidationError when symbol is missing', async () => {
@@ -405,11 +405,11 @@ describe('DataClient', () => {
 
   describe('getFuturesBars', () => {
     it('should call httpClient with correct path', async () => {
-      mockHttpClient.request.mockResolvedValue({ symbol: 'ES', bars: [] });
+      mockHttpClient.request.mockResolvedValue({ symbol: 'ESZ6', bars: [] });
 
       await dataClient.getFuturesBars({
-        symbols: 'ES,NQ',
-        category: 'FUTURES',
+        symbols: 'ESZ6,NQZ6',
+        category: 'US_FUTURES',
         timespan: 'M5',
         count: 50,
       });
@@ -421,7 +421,7 @@ describe('DataClient', () => {
 
     it('should throw ValidationError when symbols is missing', async () => {
       await expect(
-        dataClient.getFuturesBars({ symbols: '', category: 'FUTURES', timespan: 'D' }),
+        dataClient.getFuturesBars({ symbols: '', category: 'US_FUTURES', timespan: 'D' }),
       ).rejects.toThrow(ValidationError);
     });
   });
@@ -431,8 +431,8 @@ describe('DataClient', () => {
       mockHttpClient.request.mockResolvedValue({ snapshots: [] });
 
       await dataClient.getFuturesSnapshots({
-        symbols: 'ES',
-        category: 'FUTURES',
+        symbols: 'ESZ6',
+        category: 'US_FUTURES',
       });
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
@@ -443,11 +443,11 @@ describe('DataClient', () => {
 
   describe('getFuturesDepth', () => {
     it('should call httpClient with correct path', async () => {
-      mockHttpClient.request.mockResolvedValue({ symbol: 'ES', bids: [], asks: [] });
+      mockHttpClient.request.mockResolvedValue({ symbol: 'ESZ6', bids: [], asks: [] });
 
       await dataClient.getFuturesDepth({
-        symbol: 'ES',
-        category: 'FUTURES',
+        symbol: 'ESZ6',
+        category: 'US_FUTURES',
         depth: 10,
       });
 
@@ -459,11 +459,11 @@ describe('DataClient', () => {
 
   describe('getFuturesTicks', () => {
     it('should call httpClient with correct path', async () => {
-      mockHttpClient.request.mockResolvedValue({ symbol: 'ES', ticks: [] });
+      mockHttpClient.request.mockResolvedValue({ symbol: 'ESZ6', ticks: [] });
 
       await dataClient.getFuturesTicks({
-        symbol: 'ES',
-        category: 'FUTURES',
+        symbol: 'ESZ6',
+        category: 'US_FUTURES',
         count: 30,
       });
 
@@ -479,8 +479,8 @@ describe('DataClient', () => {
       mockHttpClient.request.mockResolvedValue({ snapshots: [] });
 
       await dataClient.getCryptoSnapshots({
-        symbols: 'BTC,ETH',
-        category: 'CRYPTO',
+        symbols: 'BTCUSD,ETHUSD',
+        category: 'US_CRYPTO',
       });
 
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
@@ -491,12 +491,12 @@ describe('DataClient', () => {
 
   describe('getCryptoBars', () => {
     it('should call httpClient with correct path', async () => {
-      mockHttpClient.request.mockResolvedValue({ symbol: 'BTC', bars: [] });
+      mockHttpClient.request.mockResolvedValue({ symbol: 'BTCUSD', bars: [] });
 
       await dataClient.getCryptoBars({
-        symbols: 'BTC,ETH',
-        category: 'CRYPTO',
-        timespan: 'H1',
+        symbols: 'BTCUSD,ETHUSD',
+        category: 'US_CRYPTO',
+        timespan: 'M60',
         count: 24,
       });
 
@@ -507,7 +507,7 @@ describe('DataClient', () => {
 
     it('should throw ValidationError when symbols is missing', async () => {
       await expect(
-        dataClient.getCryptoBars({ symbols: '', category: 'CRYPTO', timespan: 'D' }),
+        dataClient.getCryptoBars({ symbols: '', category: 'US_CRYPTO', timespan: 'D' }),
       ).rejects.toThrow(ValidationError);
     });
   });
@@ -795,12 +795,12 @@ describe('DataClient', () => {
   describe('getInstitutionHoldingChanges', () => {
     it('should GET with cik, position and count', async () => {
       mockHttpClient.request.mockResolvedValue({ data: [] });
-      await dataClient.getInstitutionHoldingChanges({ cik: '1', position: 'NEW', count: 5 });
+      await dataClient.getInstitutionHoldingChanges({ cik: '1', position: 'OPEN', count: 5 });
       const callArgs = mockHttpClient.request.mock.calls[0]![0] as HttpRequestOptions;
       expect(callArgs.path).toBe('/market-data/fundamentals/institutions/holding-changes/list');
       expect(callArgs.query).toEqual({
         cik: '1',
-        position: 'NEW',
+        position: 'OPEN',
         count: 5,
         pagination_key: undefined,
       });
