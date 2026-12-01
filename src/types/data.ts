@@ -29,19 +29,22 @@ import type { PaginatedResult } from './common';
 /**
  * Timespan for candlestick bar data.
  *
- * - `'M1'` — 1-minute bars
- * - `'M5'` — 5-minute bars
- * - `'M15'` — 15-minute bars
- * - `'M30'` — 30-minute bars
- * - `'H1'` — 1-hour bars
- * - `'H2'` — 2-hour bars
- * - `'H4'` — 4-hour bars
+ * Values match the official API reference. Not every endpoint accepts every
+ * value: footprints accept S5, S15, M1, M5 and M30; event-contract bars stop
+ * at D; the other bar endpoints accept M1 through Y.
+ *
+ * - `'S5'` / `'S15'` — 5- / 15-second footprints
+ * - `'M1'` / `'M5'` / `'M15'` / `'M30'` — 1- / 5- / 15- / 30-minute bars
+ * - `'M60'` / `'M120'` / `'M240'` — 60- / 120- / 240-minute bars
  * - `'D'` — Daily bars
  * - `'W'` — Weekly bars
  * - `'M'` — Monthly bars
  * - `'Y'` — Yearly bars
  */
-export type Timespan = 'M1' | 'M5' | 'M15' | 'M30' | 'H1' | 'H2' | 'H4' | 'D' | 'W' | 'M' | 'Y';
+export type Timespan =
+  | 'S5' | 'S15'
+  | 'M1' | 'M5' | 'M15' | 'M30' | 'M60' | 'M120' | 'M240'
+  | 'D' | 'W' | 'M' | 'Y';
 
 /**
  * Market category for instrument classification.
@@ -70,14 +73,19 @@ export type MarketCategory =
   | string;
 
 /**
- * Trading session filter for market data queries.
+ * Trading session for market data queries (values from the official API reference).
  *
- * - `'CORE'` — Regular trading hours only.
- * - `'PRE_MARKET'` — Pre-market session.
- * - `'AFTER_HOURS'` — After-hours session.
- * - `'ALL'` — All sessions combined.
+ * - `'PRE'` — Pre-market session.
+ * - `'RTH'` — Regular trading hours.
+ * - `'ATH'` — After-hours session.
+ * - `'OVN'` — Overnight session.
  */
-export type DataTradingSession = 'CORE' | 'PRE_MARKET' | 'AFTER_HOURS' | 'ALL';
+export type DataTradingSession = 'PRE' | 'RTH' | 'ATH' | 'OVN';
+
+/**
+ * One trading session or several joined by commas, e.g. `'RTH'` or `'PRE,RTH'`.
+ */
+export type DataTradingSessions = DataTradingSession | `${DataTradingSession},${string}`;
 
 // ─── Bars (Candlestick) ──────────────────────────────────────────────────────
 
@@ -107,7 +115,7 @@ export interface BarsRequest {
   realTimeRequired?: boolean;
 
   /** Trading session filter. */
-  tradingSession?: DataTradingSession;
+  tradingSession?: DataTradingSessions;
 }
 
 /**
@@ -136,7 +144,7 @@ export interface BatchBarsRequest {
   realTimeRequired?: boolean;
 
   /** Trading session filter. */
-  tradingSession?: DataTradingSession;
+  tradingSession?: DataTradingSessions;
 }
 
 /**
@@ -455,7 +463,7 @@ export interface TicksRequest {
   count?: number;
 
   /** Trading session filter. */
-  tradingSession?: DataTradingSession;
+  tradingSession?: DataTradingSessions;
 }
 
 /**
@@ -716,7 +724,7 @@ export interface FootprintRequest {
   /** Whether to include real-time (non-consolidated) data. */
   realTimeRequired?: boolean;
 
-  /** Trading sessions filter (e.g., "CORE", "ALL"). */
+  /** Trading sessions filter, comma-separated: PRE, RTH, ATH, OVN (e.g., "PRE,RTH"). */
   tradingSessions?: string;
 }
 
@@ -775,7 +783,7 @@ export interface NoiiBarsRequest {
   /** Market category of the instrument. */
   category: MarketCategory;
 
-  /** Imbalance action type (e.g., "OPEN", "CLOSE"). */
+  /** Imbalance action type: PRE_OPEN or PRE_CLOSE. */
   imbalanceActionType: string;
 }
 
@@ -823,7 +831,7 @@ export interface NoiiSnapshotRequest {
   /** Market category of the instrument. */
   category: MarketCategory;
 
-  /** Imbalance action type (e.g., "OPEN", "CLOSE"). */
+  /** Imbalance action type: PRE_OPEN or PRE_CLOSE. */
   imbalanceActionType: string;
 }
 
@@ -1287,13 +1295,13 @@ export interface AnalystRating {
  * Request parameters for fetching gainers and losers.
  */
 export interface GainersLosersRequest {
-  /** Rank type (e.g., "GAINER", "LOSER"). */
+  /** Ranking period: PRE_MARKET, AFTER_MARKET, MIN_3, MIN_5, DAY_1, DAY_5, MONTH_1, MONTH_3, WEEK_52. */
   rankType: string;
 
   /** Market category. */
   category: MarketCategory;
 
-  /** Sort field (e.g., "change_ratio", "volume"). */
+  /** Sort field (e.g., "CHANGE_RATIO", "VOLUME", "MARKET_VALUE"). */
   sortBy: string;
 
   /** Sort direction (e.g., "ASC", "DESC"). */
@@ -1378,7 +1386,7 @@ export interface HighDividendRequest {
  * Request parameters for fetching 52-week high/low ranking.
  */
 export interface FiftyTwoWeekRequest {
-  /** Rank type (e.g., "HIGH", "LOW"). */
+  /** Rank type: NEW_HIGH, NEAR_HIGH, NEW_LOW, NEAR_LOW. */
   rankType: string;
 
   /** Market category. */
@@ -1820,97 +1828,6 @@ export interface FuturesFootprintRequest {
 
   /** Trading sessions filter. */
   tradingSessions?: string;
-}
-
-// ─── EOD Bars (JP only) ──────────────────────────────────────────────────────
-
-/** Request parameters for fetching end-of-day bars (JP only). */
-export interface EodBarsRequest {
-  /** Comma-separated list of instrument IDs. */
-  instrumentIds: string;
-
-  /** Trading date (ISO format, e.g., "2024-01-31"). */
-  date?: string;
-
-  /** Number of bars to return. */
-  count?: number;
-}
-
-/** A single end-of-day bar. */
-export interface EodBar {
-  /** Instrument identifier. */
-  instrumentId?: string;
-
-  /** Trading date (ISO format). */
-  date?: string;
-
-  /** Opening price. */
-  open?: number;
-
-  /** Highest price. */
-  high?: number;
-
-  /** Lowest price. */
-  low?: number;
-
-  /** Closing price. */
-  close?: number;
-
-  /** Trading volume. */
-  volume?: number;
-}
-
-// ─── Corporate Action (JP only) ──────────────────────────────────────────────
-
-/** Request parameters for fetching corporate actions (JP only). */
-export interface CorpActionRequest {
-  /** Comma-separated list of instrument IDs. */
-  instrumentIds: string;
-
-  /** Comma-separated list of event types. */
-  eventTypes?: string;
-
-  /** Start date (ISO format). */
-  startDate?: string;
-
-  /** End date (ISO format). */
-  endDate?: string;
-
-  /** Page number (1-based). */
-  pageNumber?: number;
-
-  /** Number of items per page. */
-  pageSize?: number;
-
-  /** Filter for records updated after this time. */
-  lastUpdateTime?: string;
-}
-
-/** A corporate action record. */
-export interface CorpAction {
-  /** Instrument identifier. */
-  instrumentId?: string;
-
-  /** Ticker symbol. */
-  symbol?: string;
-
-  /** Event type. */
-  eventType?: string;
-
-  /** Effective/execution date (ISO format). */
-  date?: string;
-
-  /** Record date (ISO format). */
-  recordDate?: string;
-
-  /** Ex-date (ISO format). */
-  exDate?: string;
-
-  /** Event description. */
-  description?: string;
-
-  /** Last update time. */
-  lastUpdateTime?: string;
 }
 
 // ─── Option Market Data ──────────────────────────────────────────────────────
@@ -2822,12 +2739,6 @@ export interface IDataClient {
 
   /** Fetches a NOII snapshot. */
   getNoiiSnapshot(params: NoiiSnapshotRequest): Promise<NoiiSnapshotResponse>;
-
-  /** Fetches end-of-day bars for instruments (JP only). */
-  getEodBars(params: EodBarsRequest): Promise<EodBar[]>;
-
-  /** Fetches corporate actions for instruments (JP only). */
-  getCorpAction(params: CorpActionRequest): Promise<CorpAction[]>;
 
   // ─── Futures ─────────────────────────────────────────────────────────
 

@@ -55,6 +55,12 @@ describe('SseParser', () => {
     expect(frames).toEqual([{ event: 'ping', data: '{}' }]);
   });
 
+  it('handles a field line without a colon, no space after the colon, and ignores other fields', () => {
+    const parser = new SseParser();
+    const frames = parser.push('data\nevent:ping\ndata:x\nid: 7\nretry: 100\n\n');
+    expect(frames).toEqual([{ event: 'ping', data: '\nx' }]);
+  });
+
   it('emits multiple frames in a single chunk', () => {
     const parser = new SseParser();
     const frames = parser.push('event: ping\ndata: {}\n\nevent: ping\ndata: {}\n\n');

@@ -165,10 +165,6 @@ export type {
   FiftyTwoWeekStock,
 
   // EOD Bars & Corporate Actions
-  EodBarsRequest,
-  EodBar,
-  CorpActionRequest,
-  CorpAction,
 
   // Futures Products & Product Classes
   FuturesProductsRequest,

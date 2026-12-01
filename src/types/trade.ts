@@ -590,27 +590,13 @@ export interface TransferActivity {
   [key: string]: unknown;
 }
 
-// ─── Trade Calendar Interfaces ───────────────────────────────────────────────
-
-/**
- * A single trade calendar entry, returned by getTradeCalendar.
- */
-export interface TradeCalendar {
-  market?: string;
-  date?: string;
-  tradeDate?: string;
-  open?: string;
-  close?: string;
-  isOpen?: boolean;
-}
-
 // ─── Trade Client Interface ──────────────────────────────────────────────────
 
 /**
  * Interface for the Trade API client.
  *
- * Provides typed methods for account management, order operations,
- * and trade calendar queries.
+ * Provides typed methods for account management, order operations
+ * and activity queries.
  */
 export interface ITradeClient {
   /**
@@ -681,7 +667,7 @@ export interface ITradeClient {
    * Cancels an existing order.
    * POST /trading/orders/cancel
    */
-  cancelOrder(accountId: string, clientOrderId: string, comboOrderId?: string): Promise<TradeOrderResponse>;
+  cancelOrder(accountId: string, clientOrderId: string): Promise<TradeOrderResponse>;
 
   /**
    * Retrieves full details for a specific order.
@@ -744,10 +730,4 @@ export interface ITradeClient {
    * GET /trading/activities/transfer-activities/get
    */
   getTransferActivityDetail(accountId: string, transferId: string): Promise<TransferActivity>;
-
-  /**
-   * Retrieves the trade calendar for a market and date range.
-   * GET /trade/calendar
-   */
-  getTradeCalendar(market: string, start: string, end: string): Promise<TradeCalendar[]>;
 }

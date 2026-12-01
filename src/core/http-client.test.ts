@@ -729,6 +729,55 @@ describe('HttpClient', () => {
   });
 });
 
+describe('HttpClient token initialization and client source', () => {
+  function build(overrides?: Partial<ResolvedConfig>) {
+    const cfg = createMockConfig(overrides);
+    const resolver = createMockEndpointResolver();
+    const client = new HttpClient(cfg, createMockSigner(), resolver, createMockRetryPolicy(), {
+      tokenDir: path.join(os.tmpdir(), `webull-sdk-test-${randomUUID()}`),
+    });
+    return { client, resolver };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAxiosModuleRequest.mockReset();
+  });
+
+  it('initializeToken resolves the api host through the endpoint resolver', async () => {
+    const { client, resolver } = build();
+    mockAxiosModuleRequest.mockResolvedValue({ status: 200, data: { tokenCheckEnabled: false } });
+    await client.initializeToken();
+    expect(resolver.resolve).toHaveBeenCalledWith('us', 'api');
+    expect(mockAxiosModuleRequest).toHaveBeenCalledTimes(1);
+    expect(mockAxiosModuleRequest.mock.calls[0]![0].url).toBe('https://api.webull.com/openapi/config');
+  });
+
+  it('initializeToken prefers a configured endpoint override', async () => {
+    const { client, resolver } = build({ endpoints: { api: 'custom.example.com' } });
+    mockAxiosModuleRequest.mockResolvedValue({ status: 200, data: { tokenCheckEnabled: false } });
+    await client.initializeToken('api');
+    expect(resolver.resolve).not.toHaveBeenCalled();
+    expect(mockAxiosModuleRequest.mock.calls[0]![0].url).toBe('https://custom.example.com/openapi/config');
+  });
+
+  it('sends the client source from the environment when set', async () => {
+    vi.stubEnv('WEBULL_CLIENT_SOURCE', '  my-app  ');
+    const { client } = build();
+    getMockAxios().request.mockResolvedValue({ status: 200, data: {}, headers: {} });
+    await client.request({ method: 'GET', path: '/x' });
+    const headers = getMockAxios().request.mock.calls[0]![0].headers;
+    expect(Object.values(headers)).toContain('my-app');
+    vi.unstubAllEnvs();
+  });
+
+  it('wraps an axios error that has no response and a timeout code', async () => {
+    const { client } = build();
+    getMockAxios().request.mockRejectedValue({ isAxiosError: true, code: 'ETIMEDOUT', message: 'timeout' });
+    await expect(client.request({ method: 'GET', path: '/x' })).rejects.toThrow(/timed out/);
+  });
+});
+
 describe('sleep', () => {
   it('resolves after the specified delay', async () => {
     vi.useFakeTimers();

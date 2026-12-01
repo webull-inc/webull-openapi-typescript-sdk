@@ -45,7 +45,6 @@ import type {
   Activity,
   TransferActivitiesRequest,
   TransferActivity,
-  TradeCalendar,
   CreateTokenResponse,
   CheckTokenResponse,
 } from '../types/trade';
@@ -92,8 +91,6 @@ const TRADE_PATHS = {
   TRANSFER_ACTIVITIES: '/trading/activities/transfer-activities/list',
   /** GET - Transfer activity detail (US only). */
   TRANSFER_ACTIVITY_DETAIL: '/trading/activities/transfer-activities/get',
-  /** GET - Trade calendar. */
-  TRADE_CALENDAR: '/trade/calendar',
 } as const;
 
 // ─── Query / Body Parameter Constants ────────────────────────────────────────
@@ -112,9 +109,6 @@ const PARAMS = {
   START_DATE: 'start_date',
   END_DATE: 'end_date',
   ACTIVITY_TYPES: 'activity_types',
-  MARKET: 'market',
-  START: 'start',
-  END: 'end',
   TRANSFER_METHOD: 'transfer_method',
   DIRECTION: 'direction',
   STATUS: 'status',
@@ -197,8 +191,8 @@ function toPaginatedResult<T>(response: unknown): PaginatedResult<T> {
 // ─── TradeClient Class ───────────────────────────────────────────────────────
 
 /**
- * Trade API client providing account management, order operations, activities,
- * instruments, and calendar queries. Implements the {@link ITradeClient} interface.
+ * Trade API client providing account management, order operations and
+ * activity queries. Implements the {@link ITradeClient} interface.
  *
  * ## Supported Regions
  *
@@ -502,10 +496,9 @@ export class TradeClient implements ITradeClient {
    *
    * @param accountId - The unique account identifier.
    * @param clientOrderId - The client order ID of the order to cancel.
-   * @param comboOrderId - Optional combo order ID for multi-leg orders.
    * @returns The order response.
    */
-  async cancelOrder(accountId: string, clientOrderId: string, comboOrderId?: string): Promise<TradeOrderResponse> {
+  async cancelOrder(accountId: string, clientOrderId: string): Promise<TradeOrderResponse> {
     validateRequired('accountId', accountId);
     validateRequired('clientOrderId', clientOrderId);
 
@@ -513,9 +506,6 @@ export class TradeClient implements ITradeClient {
       [PARAMS.ACCOUNT_ID]: accountId,
       [PARAMS.CLIENT_ORDER_ID]: clientOrderId,
     };
-    if (comboOrderId) {
-      body[PARAMS.CLIENT_COMBO_ORDER_ID] = comboOrderId;
-    }
 
     return this.httpClient.request<TradeOrderResponse>({
       method: 'POST',
@@ -733,34 +723,6 @@ export class TradeClient implements ITradeClient {
       query: {
         [PARAMS.ACCOUNT_ID]: accountId,
         [PARAMS.TRANSFER_ID]: transferId,
-      },
-    });
-  }
-
-  // ─── Instruments & Calendar ──────────────────────────────────────────
-
-  /**
-   * Retrieves the trade calendar for a market and date range.
-   *
-   * Calls `GET /trade/calendar`.
-   *
-   * @param market - The market code.
-   * @param start - The start date (format: yyyy-MM-dd).
-   * @param end - The end date (format: yyyy-MM-dd).
-   * @returns The list of trade calendar entries.
-   */
-  async getTradeCalendar(market: string, start: string, end: string): Promise<TradeCalendar[]> {
-    validateRequired('market', market);
-    validateRequired('start', start);
-    validateRequired('end', end);
-    return this.httpClient.request<TradeCalendar[]>({
-      method: 'GET',
-      path: TRADE_PATHS.TRADE_CALENDAR,
-      serviceType: SERVICE_TYPE,
-      query: {
-        [PARAMS.MARKET]: market,
-        [PARAMS.START]: start,
-        [PARAMS.END]: end,
       },
     });
   }
