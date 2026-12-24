@@ -907,3 +907,50 @@ describe('DataClient', () => {
     });
   });
 });
+
+// AI-Assisted
+describe('market insight local validation', () => {
+  let mockHttpClient: ReturnType<typeof createMockHttpClient>;
+  let dataClient: DataClient;
+
+  beforeEach(() => {
+    mockHttpClient = createMockHttpClient();
+    dataClient = new DataClient(mockHttpClient);
+  });
+
+  it('rejects economic calendar start after end', async () => {
+    await expect(
+      dataClient.getEconomicCalendars({ startDate: '2025-02-01', endDate: '2025-01-01' }),
+    ).rejects.toThrow(ValidationError);
+    expect(mockHttpClient.request).not.toHaveBeenCalled();
+  });
+
+  it('rejects economic calendar span over 365 days but allows exactly 365', async () => {
+    await expect(
+      dataClient.getEconomicCalendars({ startDate: '2025-01-01', endDate: '2026-01-02' }),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      dataClient.getEconomicCalendars({ startDate: '2025-01-01', endDate: '2026-01-01' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects news search start after end', async () => {
+    await expect(
+      dataClient.getNewsSearch({ keyword: 'AAPL', startDate: '2025-02-01', endDate: '2025-01-01' }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('rejects blank cik', async () => {
+    await expect(dataClient.getInstitutionHoldings({ cik: '  ' })).rejects.toThrow(ValidationError);
+    await expect(
+      dataClient.getInstitutionHoldingChanges({ cik: '', position: 'OPEN' }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('rejects unusual activities count outside 1~30', async () => {
+    for (const count of [0, 31, -1, 1.5]) {
+      await expect(dataClient.getStockUnusualActivities({ count })).rejects.toThrow(ValidationError);
+    }
+    await expect(dataClient.getStockUnusualActivities({ count: 30 })).resolves.toBeDefined();
+  });
+});

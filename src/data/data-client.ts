@@ -460,6 +460,7 @@ const ECONOMIC_CALENDARS_PATH = '/market-data/fundamentals/economic-calendars/li
 
 /** Service type used for all data API endpoint resolution (shared with the trading API). */
 const SERVICE_TYPE = 'api' as const;
+const ECONOMIC_CALENDAR_MAX_DAYS = 365;
 
 // ─── Module Helpers ──────────────────────────────────────────────────────────
 
@@ -2876,6 +2877,7 @@ export class DataClient implements IDataClient {
    */
   async getNewsSearch(params: NewsSearchRequest): Promise<PaginatedResult<NewsItem>> {
     this.validateRequired(params.keyword, 'keyword');
+    this.validateDateRange(params.startDate, params.endDate);
 
     const response = await this.httpClient.request<unknown>({
       method: 'GET',
@@ -2944,6 +2946,11 @@ export class DataClient implements IDataClient {
   async getStockUnusualActivities(
     params: StockUnusualActivitiesRequest = {},
   ): Promise<StockUnusualActivity[]> {
+    if (params.count !== undefined && params.count !== null) {
+      if (!Number.isInteger(params.count) || params.count < 1 || params.count > 30) {
+        throw new ValidationError("Parameter 'count' must be an integer between 1 and 30");
+      }
+    }
     return this.httpClient.request<StockUnusualActivity[]>({
       method: 'GET',
       path: SCREENER_UNUSUAL_ACTIVITIES_PATH,
@@ -2996,7 +3003,7 @@ export class DataClient implements IDataClient {
   async getInstitutionHoldings(
     params: InstitutionHoldingsRequest,
   ): Promise<PaginatedResult<InstitutionHolding>> {
-    this.validateRequired(params.cik, 'cik');
+    this.validateCik(params.cik);
 
     const response = await this.httpClient.request<unknown>({
       method: 'GET',
@@ -3023,7 +3030,7 @@ export class DataClient implements IDataClient {
   async getInstitutionHoldingChanges(
     params: InstitutionHoldingChangesRequest,
   ): Promise<PaginatedResult<InstitutionHolding>> {
-    this.validateRequired(params.cik, 'cik');
+    this.validateCik(params.cik);
     this.validateRequired(params.position, 'position');
 
     const response = await this.httpClient.request<unknown>({
@@ -3105,6 +3112,7 @@ export class DataClient implements IDataClient {
   async getEconomicCalendars(
     params: EconomicCalendarRequest = {},
   ): Promise<PaginatedResult<EconomicCalendarEntry>> {
+    this.validateDateRange(params.startDate, params.endDate, ECONOMIC_CALENDAR_MAX_DAYS);
     const response = await this.httpClient.request<unknown>({
       method: 'GET',
       path: ECONOMIC_CALENDARS_PATH,
@@ -3120,6 +3128,44 @@ export class DataClient implements IDataClient {
   }
 
   // ─── Private Helpers ─────────────────────────────────────────────────
+
+  private validateCik(value: unknown): void {
+    this.validateRequired(value, 'cik');
+    if (typeof value === 'string' && value.trim() === '') {
+      throw new ValidationError("Parameter 'cik' is required and cannot be empty");
+    }
+  }
+
+  /**
+   * Validates optional yyyy-MM-dd dates: format, start <= end when both are given,
+   * and span <= maxDays when maxDays is set. Blank values are treated as not provided.
+   */
+  private validateDateRange(start?: string, end?: string, maxDays?: number): void {
+    const parse = (value: string | undefined, name: string): number | undefined => {
+      if (value === undefined || value === null || String(value).trim() === '') {
+        return undefined;
+      }
+      const v = String(value).trim();
+      const ts = /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN;
+      if (Number.isNaN(ts) || new Date(ts).toISOString().slice(0, 10) !== v) {
+        throw new ValidationError(`Parameter '${name}' must be in yyyy-MM-dd format`);
+      }
+      return ts;
+    };
+    const s = parse(start, 'startDate');
+    const e = parse(end, 'endDate');
+    if (s === undefined || e === undefined) {
+      return;
+    }
+    if (s > e) {
+      throw new ValidationError("Parameter 'startDate' must not be later than 'endDate'");
+    }
+    if (maxDays !== undefined && (e - s) / 86400000 > maxDays) {
+      throw new ValidationError(
+        `Date range between 'startDate' and 'endDate' must not exceed ${maxDays} days`,
+      );
+    }
+  }
 
   /**
    * Validates that a required parameter is present and non-empty.

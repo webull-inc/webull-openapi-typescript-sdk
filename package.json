@@ -1,6 +1,6 @@
 {
   "name": "@webull/openapi-sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Webull OpenAPI TypeScript SDK — typed access to the Webull OpenAPI platform from Node.js",
   "author": "Webull",
   "license": "Apache-2.0",
